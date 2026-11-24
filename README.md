@@ -1,51 +1,57 @@
-# Lootr Plugin Documentation
+# LootrPlugin
 
-## Overview
-Lootr is a specialized Minecraft server plugin that revolutionizes how loot is distributed in your world. In standard Minecraft, when a player finds a dungeon chest, they take the items, and the chest becomes empty for everyone else. Lootr solves this problem by creating "instanced" loot.
+LootrPlugin gives each player a separate loot inventory for supported vanilla loot-table containers. Players can explore the same structure and receive their own loot without racing to be first.
 
-When a player opens a Lootr chest, the plugin generates a unique inventory specifically for that player. Other players can open the same physical chest and will see their own unique set of items. This ensures that exploration remains rewarding for all players on a multiplayer server, regardless of who arrived at a structure first.
+## Highlights
 
-## Key Functionalities
-* Unique Loot for Every Player: Every player gets their own loot from every chest.
-* Automatic Conversion: The plugin automatically detects vanilla chests with loot tables (like those in dungeons, desert temples, and bastions) and converts them into Lootr chests.
-* Inventory Persistence: If a player leaves items in a Lootr chest, those items will be saved and waiting for them when they return.
-* Comprehensive Protection: Lootr chests are protected from being broken, moved by pistons, or looted by hoppers to prevent griefing and automation of rare loot.
-* Visual Indicators: Includes a particle system to highlight chests that a player hasn't looted yet, making exploration more intuitive.
+- Instanced loot per player, with saved inventory contents.
+- Automatic conversion when a supported container with a vanilla loot table is first opened.
+- Supports chest-style block containers (including chests, trapped chests and barrels) and storage minecarts when the server exposes them as lootable containers.
+- Protection against breaking, hoppers, explosions and pistons, with configurable shop exclusions.
+- Optional particles for containers a nearby player has not looted.
+- QuickShop metadata/name/API checks to avoid converting shop containers.
+- Optional per-player timed refresh. When enabled, a player's loot is regenerated the next time they open that container after the configured interval.
+- Admin commands: `/lootr help`, `reload`, `info`, `stats`, `clear`, `reset` and `list`.
 
-## Installation Guide
-1. Download the LootrPlugin.jar file.
-2. Place the jar file into your server's 'plugins' folder.
-3. Restart your server to generate the configuration files.
-4. (Optional) Customize the settings in 'plugins/LootrPlugin/config.yml'.
-5. Use '/lootr reload' to apply any changes made to the configuration.
+## Compatibility
 
-## Version Support
-The plugin now targets the Paper API for version 26.1.2.
+This branch targets **Paper 26.3** using `paper-api:26.3.build.258-stable` and **Java 25**. The plugin descriptor declares `api-version: '26.3'`; servers older than that will reject the plugin. Compatibility with forks such as Purpur should be checked on the exact server build before production use.
 
-What was changed:
-* Maven now compiles against `io.papermc.paper:paper-api:26.1.2.build.60-stable`.
-* `plugin.yml` now declares `api-version: '26.1.2'`.
+## Build
 
-Compatibility note:
-* This codebase only uses stable Bukkit/Paper APIs and no NMS internals, so it is a strong candidate for running on later 26.x server builds.
-* Actual compatibility for future builds such as 26.2.x or 26.3.x still depends on Paper keeping those APIs binary-compatible.
-* The repository has been updated and validated against the currently published stable 26.1.2 Paper API.
+Install JDK 25 and Maven, then run:
 
-## Patch Update - July 26, 2026
+```bash
+mvn --batch-mode clean verify
+```
 
-### What changed in this patch
-This update expands Lootr’s container support and improves compatibility with newer server APIs.
+The output JAR is `target/LootrPlugin-1.3.0.jar`. The Paper API is a `provided` dependency and is not bundled into the plugin.
 
-#### New container support
-* Lootr now supports chests, barrels, and minecart chests.
-* Opening these containers now uses the same per-player loot flow and protection logic as regular Lootr chests.
+## Installation
 
-#### Compatibility improvements
-* Added a compatibility layer for newer Paper/Bukkit API behavior.
-* Updated inventory creation and sound playback handling for better compatibility across modern server versions.
-* Improved loot-context handling so loot tables are generated more reliably.
-* Modernized admin command handling to avoid older deprecated lookup patterns.
+1. Back up your server and existing `plugins/LootrPlugin` data.
+2. Copy `LootrPlugin-1.3.0.jar` into the server's `plugins` directory.
+3. Start the server on Paper 26.3 or newer, then check the console for startup errors.
+4. Edit `plugins/LootrPlugin/config.yml` as needed and run `/lootr reload`.
 
-#### Build and manifest updates
-* The plugin package was verified successfully after these changes.
-* The project is now better aligned with modern Paper compatibility expectations while preserving existing functionality.
+## Timed loot refresh
+
+In `config.yml`:
+
+```yaml
+loot:
+  refresh-hours: 24
+```
+
+A value of `24` lets each player regenerate their own loot 24 hours after their previous loot generation. Refresh is lazy: expired loot is regenerated on that player's next interaction with the container. Set it to `0` (the default) to disable automatic refresh. Existing player-data files without a `generatedAt` field remain readable; their refresh timer starts when the updated plugin first loads them.
+
+## Admin commands
+
+- `/lootr info` — inspect the container you are looking at.
+- `/lootr stats` — show plugin and storage counts.
+- `/lootr reset` — reset the container you are looking at for every player.
+- `/lootr clear <player|all>` — clear stored player loot.
+- `/lootr list [page]` — list registered containers.
+- `/lootr reload` — reload the configuration.
+
+Always test plugin upgrades on a copy of your world and plugin data first.

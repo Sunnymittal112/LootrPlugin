@@ -1,16 +1,10 @@
-#  ╦  ╔═╗╔═╗╔╦╗╦═╗  ╔═╗╦  ╦ ╦╔═╗╦╔╗╔
-#  ║  ║ ║║ ║ ║ ╠╦╝  ╠═╝║  ║ ║║ ╦║║║║
-#  ╩═╝╚═╝╚═╝ ╩ ╩╚═  ╩  ╩═╝╚═╝╚═╝╩╝╚╝
-#  Configuration File - Author: FeTaL
+# LootrPlugin configuration
 
 general:
   prefix: "&6[&eLootr&6] &r"
   debug: false
   language: "en"
 
-# ═══════════════════════════════════════════
-#         ★ COMPATIBILITY SETTINGS ★
-# ═══════════════════════════════════════════
 compatibility:
   ignore-quickshop: true
   ignore-metadata-chests: false
@@ -38,6 +32,9 @@ loot:
     - "hub"
     - "spawn"
   allowed-loot-tables: []
+  # Hours before an individual player's loot is regenerated on their next visit.
+  # 0 disables timed refresh and keeps loot persistent until an admin resets it.
+  refresh-hours: 0
 
 inventory:
   title: "&8[&6✦&8] &eLoot Chest"
@@ -54,7 +51,7 @@ protection:
 
 visuals:
   particles-enabled: true
-  particle-type: "VILLAGER_HAPPY"
+  particle-type: "HAPPY_VILLAGER"
   particles-only-unlooted: true
   particles-exclude-shops: true
   glow-enabled: false

@@ -1,11 +1,11 @@
 name: LootrPlugin
 version: ${project.version}
 main: com.fetal.lootr.LootrPlugin
-api-version: '1.21'
-description: Per-player unique loot from structure chests with shop plugin compatibility
+api-version: '26.3'
+description: Per-player instanced loot from structure containers with optional timed refresh
 author: FeTaL
 
-softdepend: 
+softdepend:
   - QuickShop-Hikari
   - QuickShop
   - ChestShop
@@ -15,7 +15,7 @@ softdepend:
 commands:
   lootr:
     description: LootrPlugin admin commands
-    usage: /<command> [reload|info|stats|clear|reset|list]
+    usage: /<command> [help|reload|info|stats|clear|reset|list]
     permission: lootr.admin
     aliases: [loot, lr]
 
@@ -27,9 +27,8 @@ permissions:
     description: Can break Lootr chests
     default: op
   lootr.bypass:
-    description: Bypass Lootr system
+    description: Bypass Lootr conversion and inventory handling
     default: false
   lootr.use:
     description: Can use Lootr chests
     default: true
-

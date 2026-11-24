@@ -11,7 +11,12 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 public class LootrCommand implements CommandExecutor, TabCompleter {
@@ -38,14 +43,14 @@ public class LootrCommand implements CommandExecutor, TabCompleter {
         }
 
         switch (args[0].toLowerCase()) {
-            case "help": showHelp(sender); break;
-            case "reload": handleReload(sender); break;
-            case "info": handleInfo(sender); break;
-            case "stats": handleStats(sender); break;
-            case "clear": handleClear(sender, args); break;
-            case "reset": handleReset(sender); break;
-            case "list": handleList(sender, args); break;
-            default: sender.sendMessage(plugin.getPrefix() + ChatColor.RED + "Unknown command!"); break;
+            case "help" -> showHelp(sender);
+            case "reload" -> handleReload(sender);
+            case "info" -> handleInfo(sender);
+            case "stats" -> handleStats(sender);
+            case "clear" -> handleClear(sender, args);
+            case "reset" -> handleReset(sender);
+            case "list" -> handleList(sender, args);
+            default -> sender.sendMessage(plugin.getPrefix() + ChatColor.RED + "Unknown command!");
         }
         return true;
     }
@@ -65,32 +70,55 @@ public class LootrCommand implements CommandExecutor, TabCompleter {
     private void handleReload(CommandSender sender) {
         long start = System.currentTimeMillis();
         plugin.reloadPlugin();
-        sender.sendMessage(plugin.getPrefix() + ChatColor.GREEN + "Reloaded in " + (System.currentTimeMillis() - start) + "ms!");
+        sender.sendMessage(plugin.getPrefix() + ChatColor.GREEN + "Reloaded in "
+                + (System.currentTimeMillis() - start) + "ms!");
     }
 
     private void handleInfo(CommandSender sender) {
-        if (!(sender instanceof Player)) {
+        if (!(sender instanceof Player player)) {
             sender.sendMessage("Players only!");
             return;
         }
-        Player p = (Player) sender;
-        Block target = p.getTargetBlockExact(5);
+
+        Block target = player.getTargetBlockExact(5);
         if (target == null) {
             sender.sendMessage(plugin.getPrefix() + ChatColor.RED + "Look at a chest!");
             return;
         }
+
         String key = lootManager.toKey(target.getLocation());
         if (!lootManager.isRegistered(key)) {
             sender.sendMessage(plugin.getPrefix() + ChatColor.RED + "Not a Lootr chest.");
             return;
         }
+
         sender.sendMessage("");
         sender.sendMessage(ChatColor.GOLD + "══ Lootr Chest Info ══");
         sender.sendMessage(ChatColor.YELLOW + "Location: " + ChatColor.WHITE + key);
         sender.sendMessage(ChatColor.YELLOW + "Loot Table: " + ChatColor.WHITE + lootManager.getChestLootTable(key));
         sender.sendMessage(ChatColor.YELLOW + "Players Looted: " + ChatColor.WHITE + lootManager.getPlayersLootedCount(key));
-        sender.sendMessage(ChatColor.YELLOW + "You Looted: " + ChatColor.WHITE + (lootManager.hasPlayerLooted(key, p.getUniqueId()) ? "Yes" : "No"));
+        sender.sendMessage(ChatColor.YELLOW + "You Looted: " + ChatColor.WHITE
+                + (lootManager.hasPlayerLooted(key, player.getUniqueId()) ? "Yes" : "No"));
+
+        if (plugin.getLootRefreshHours() > 0) {
+            long refreshAt = lootManager.getLootRefreshAt(key, player.getUniqueId());
+            String status = refreshAt <= 0 || refreshAt <= System.currentTimeMillis()
+                    ? "Available now" : formatDuration(refreshAt - System.currentTimeMillis());
+            sender.sendMessage(ChatColor.YELLOW + "Your loot refresh: " + ChatColor.WHITE + status);
+        } else {
+            sender.sendMessage(ChatColor.YELLOW + "Loot refresh: " + ChatColor.WHITE + "Disabled");
+        }
         sender.sendMessage(ChatColor.GOLD + "════════════════════════");
+    }
+
+    private String formatDuration(long millis) {
+        long seconds = Math.max(0L, millis / 1000L);
+        long hours = seconds / 3600L;
+        long minutes = (seconds % 3600L) / 60L;
+        long remainingSeconds = seconds % 60L;
+        if (hours > 0) return hours + "h " + minutes + "m";
+        if (minutes > 0) return minutes + "m " + remainingSeconds + "s";
+        return remainingSeconds + "s";
     }
 
     private void handleStats(CommandSender sender) {
@@ -110,6 +138,7 @@ public class LootrCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage(plugin.getPrefix() + ChatColor.RED + "Usage: /lootr clear <player|all>");
             return;
         }
+
         if (args[1].equalsIgnoreCase("all")) {
             int count = lootManager.clearAllPlayerData();
             sender.sendMessage(plugin.getPrefix() + ChatColor.GREEN + "Cleared all! (" + count + " entries)");
@@ -120,43 +149,43 @@ public class LootrCommand implements CommandExecutor, TabCompleter {
                 return;
             }
             int count = lootManager.clearPlayerData(uuid);
-            sender.sendMessage(plugin.getPrefix() + ChatColor.GREEN + "Cleared " + args[1] + "! (" + count + " entries)");
+            String suffix = plugin.isPerPlayerLoot() ? "" : " (shared-loot mode: this clears the shared entries)";
+            sender.sendMessage(plugin.getPrefix() + ChatColor.GREEN + "Cleared " + args[1]
+                    + "! (" + count + " entries)" + suffix);
         }
         lootManager.saveAllData();
     }
 
     private UUID resolvePlayerUuid(String playerName) {
         Player online = Bukkit.getPlayerExact(playerName);
-        if (online != null) {
-            return online.getUniqueId();
-        }
+        if (online != null) return online.getUniqueId();
 
         for (Player candidate : Bukkit.getOnlinePlayers()) {
-            if (candidate.getName().equalsIgnoreCase(playerName)) {
-                return candidate.getUniqueId();
-            }
+            if (candidate.getName().equalsIgnoreCase(playerName)) return candidate.getUniqueId();
         }
-
         return null;
     }
 
     private void handleReset(CommandSender sender) {
-        if (!(sender instanceof Player)) {
+        if (!(sender instanceof Player player)) {
             sender.sendMessage("Players only!");
             return;
         }
-        Player p = (Player) sender;
-        Block target = p.getTargetBlockExact(5);
+
+        Block target = player.getTargetBlockExact(5);
         if (target == null) {
             sender.sendMessage(plugin.getPrefix() + ChatColor.RED + "Look at a chest!");
             return;
         }
+
         String key = lootManager.toKey(target.getLocation());
         if (!lootManager.isRegistered(key)) {
             sender.sendMessage(plugin.getPrefix() + ChatColor.RED + "Not a Lootr chest.");
             return;
         }
+
         int count = lootManager.resetChest(key);
+        lootManager.saveAllData();
         sender.sendMessage(plugin.getPrefix() + ChatColor.GREEN + "Reset! " + count + " entries cleared.");
     }
 
@@ -166,10 +195,16 @@ public class LootrCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage(plugin.getPrefix() + ChatColor.YELLOW + "No chests registered.");
             return;
         }
+
         int page = 1;
         if (args.length >= 2) {
-            try { page = Integer.parseInt(args[1]); } catch (Exception e) { page = 1; }
+            try {
+                page = Integer.parseInt(args[1]);
+            } catch (NumberFormatException ignored) {
+                page = 1;
+            }
         }
+
         int perPage = 8;
         List<String> list = new ArrayList<>(all);
         int totalPages = (int) Math.ceil(list.size() / (double) perPage);
@@ -199,8 +234,10 @@ public class LootrCommand implements CommandExecutor, TabCompleter {
         if (args.length == 2 && args[0].equalsIgnoreCase("clear")) {
             List<String> suggestions = new ArrayList<>();
             suggestions.add("all");
-            Bukkit.getOnlinePlayers().forEach(p -> {
-                if (p.getName().toLowerCase().startsWith(args[1].toLowerCase())) suggestions.add(p.getName());
+            Bukkit.getOnlinePlayers().forEach(player -> {
+                if (player.getName().toLowerCase().startsWith(args[1].toLowerCase())) {
+                    suggestions.add(player.getName());
+                }
             });
             return suggestions;
         }

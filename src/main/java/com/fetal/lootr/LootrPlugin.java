@@ -27,6 +27,7 @@ public class LootrPlugin extends JavaPlugin {
     private boolean debug;
     private boolean perPlayerLoot;
     private int maxTrackedChests;
+    private int lootRefreshHours;
     private List<String> disabledWorlds;
     private String inventoryTitle;
     private boolean playSound;
@@ -69,67 +70,67 @@ public class LootrPlugin extends JavaPlugin {
         instance = this;
         startTime = System.currentTimeMillis();
 
-        // Create folders
-        if (!getDataFolder().exists()) {
-            getDataFolder().mkdirs();
+        if (!getDataFolder().exists() && !getDataFolder().mkdirs()) {
+            getLogger().severe("Could not create the plugin data folder. Disabling LootrPlugin.");
+            getServer().getPluginManager().disablePlugin(this);
+            return;
         }
-        new File(getDataFolder(), "playerdata").mkdirs();
 
-        // Save default config
+        File playerDataFolder = new File(getDataFolder(), "playerdata");
+        if (!playerDataFolder.exists() && !playerDataFolder.mkdirs()) {
+            getLogger().severe("Could not create the playerdata folder. Disabling LootrPlugin.");
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
+
         saveDefaultConfig();
-
-        // Load config
         loadConfigValues();
 
-        // Wait for QuickShop if configured
-        if (waitForQuickShop > 0 && !Bukkit.getPluginManager().isPluginEnabled("QuickShop-Hikari")) {
-            getLogger().info("Waiting for QuickShop-Hikari to load...");
-            Bukkit.getScheduler().runTaskLater(this, () -> {
-                initializePlugin();
-            }, 20L * waitForQuickShop);
+        // Soft dependencies are normally loaded before this plugin. Keep the optional
+        // delay only when QuickShop is installed but has not finished enabling.
+        boolean quickShopInstalled = getServer().getPluginManager().getPlugin("QuickShop-Hikari") != null;
+        if (quickShopInstalled && waitForQuickShop > 0
+                && !Bukkit.getPluginManager().isPluginEnabled("QuickShop-Hikari")) {
+            getLogger().info("Waiting for QuickShop-Hikari to finish loading...");
+            Bukkit.getScheduler().runTaskLater(this, this::initializePlugin, 20L * waitForQuickShop);
         } else {
             initializePlugin();
         }
     }
 
     private void initializePlugin() {
-        // Check for shop plugins
-        checkShopPlugins();
+        if (!isEnabled()) return;
 
-        // Initialize manager
+        checkShopPlugins();
         lootManager = new LootManager(this);
         lootManager.loadData();
 
-        // Register listeners
         getServer().getPluginManager().registerEvents(new ChestListener(this, lootManager), this);
         getServer().getPluginManager().registerEvents(new ChestProtectionListener(this, lootManager), this);
 
-        // Register commands
         PluginCommand cmd = getCommand("lootr");
         if (cmd != null) {
             LootrCommand executor = new LootrCommand(this, lootManager);
             cmd.setExecutor(executor);
             cmd.setTabCompleter(executor);
+        } else {
+            getLogger().severe("The /lootr command is missing from plugin.yml.");
         }
 
-        // Start tasks
         startTasks();
-
-        // Banner
         printBanner();
-
         getLogger().info("LootrPlugin enabled! Author: FeTaL");
     }
 
     private void checkShopPlugins() {
         if (Bukkit.getPluginManager().isPluginEnabled("QuickShop-Hikari")) {
-            getLogger().info("§aQuickShop-Hikari detected! Compatibility mode enabled.");
+            getLogger().info("QuickShop-Hikari detected! Compatibility mode enabled.");
         }
         if (Bukkit.getPluginManager().isPluginEnabled("ChestShop")) {
-            getLogger().info("§aChestShop detected! Will ignore shop chests.");
+            getLogger().info("ChestShop detected! Will ignore shop chests.");
         }
         if (Bukkit.getPluginManager().isPluginEnabled("ShopChest")) {
-            getLogger().info("§aShopChest detected! Will ignore shop chests.");
+            getLogger().info("ShopChest detected! Will ignore shop chests.");
         }
     }
 
@@ -154,17 +155,17 @@ public class LootrPlugin extends JavaPlugin {
         prefix = color(config.getString("general.prefix", "&6[&eLootr&6] &r"));
         debug = config.getBoolean("general.debug", false);
 
-        // Compatibility settings
         ignoreQuickShop = config.getBoolean("compatibility.ignore-quickshop", true);
         ignoreMetadataChests = config.getBoolean("compatibility.ignore-metadata-chests", false);
         metadataBlacklist = config.getStringList("compatibility.metadata-blacklist");
         ignoreChestNames = config.getStringList("compatibility.ignore-chest-names-containing");
-        waitForQuickShop = config.getInt("compatibility.wait-for-quickshop", 5);
+        waitForQuickShop = Math.max(0, config.getInt("compatibility.wait-for-quickshop", 5));
         excludeShopProtection = config.getBoolean("protection.exclude-shop-protection", true);
         particlesExcludeShops = config.getBoolean("visuals.particles-exclude-shops", true);
 
         perPlayerLoot = config.getBoolean("loot.per-player-loot", true);
-        maxTrackedChests = config.getInt("loot.max-tracked-chests", 50000);
+        maxTrackedChests = Math.max(0, config.getInt("loot.max-tracked-chests", 50000));
+        lootRefreshHours = Math.max(0, config.getInt("loot.refresh-hours", 0));
         disabledWorlds = config.getStringList("loot.disabled-worlds");
         if (disabledWorlds == null) disabledWorlds = new ArrayList<>();
 
@@ -175,37 +176,39 @@ public class LootrPlugin extends JavaPlugin {
         preventHopper = config.getBoolean("protection.prevent-hopper", true);
         preventExplosion = config.getBoolean("protection.prevent-explosion", true);
         preventPiston = config.getBoolean("protection.prevent-piston", true);
-        breakConfirmTime = config.getInt("protection.break-confirm-time", 3);
+        breakConfirmTime = Math.max(0, config.getInt("protection.break-confirm-time", 3));
         bypassProtection = config.getBoolean("protection.bypass-protection", true);
 
         particlesEnabled = config.getBoolean("visuals.particles-enabled", true);
-        particleType = config.getString("visuals.particle-type", "VILLAGER_HAPPY");
+        particleType = config.getString("visuals.particle-type", "HAPPY_VILLAGER");
         particlesOnlyUnlooted = config.getBoolean("visuals.particles-only-unlooted", true);
 
-        autoSaveInterval = config.getInt("storage.auto-save-interval", 5);
-        if (autoSaveInterval < 1) autoSaveInterval = 1;
+        autoSaveInterval = Math.max(1, config.getInt("storage.auto-save-interval", 5));
 
         msgFirstOpen = color(config.getString("messages.first-open", "&aThis chest has unique loot just for you!"));
         msgAlreadyLooted = color(config.getString("messages.already-looted", "&7You have already looted this chest."));
         msgCannotBreak = color(config.getString("messages.cannot-break", "&cYou cannot break this chest!"));
         msgBreakConfirm = color(config.getString("messages.break-confirm", "&eBreak again within 3 seconds to confirm!"));
         msgChestBroken = color(config.getString("messages.chest-broken", "&aLootr chest removed!"));
-        msgNoPermission = color(config.getString("messages.no-permission", "&cYou don't have permission!"));
-        msgShopIgnored = color(config.getString("messages.shop-ignored", "&7This is a shop chest."));
+        msgNoPermission = color(config.getString("messages.no-permission", "&cYou don't have permission to do this!"));
+        msgShopIgnored = color(config.getString("messages.shop-ignored", "&7This is a shop chest and will not be registered as Lootr."));
 
-        getLogger().info("Config loaded!");
+        getLogger().info("Config loaded! Loot refresh: "
+                + (lootRefreshHours == 0 ? "disabled" : lootRefreshHours + " hours"));
     }
 
     private void startTasks() {
-        long saveInterval = 20L * 60 * autoSaveInterval;
+        long saveInterval = 20L * 60L * autoSaveInterval;
         autoSaveTask = Bukkit.getScheduler().runTaskTimerAsynchronously(this, () -> {
-            lootManager.saveAllData();
-            debug("Auto-saved data");
+            if (lootManager != null) {
+                lootManager.saveAllData();
+                debug("Auto-saved data");
+            }
         }, saveInterval, saveInterval);
 
         if (particlesEnabled) {
             particleTask = Bukkit.getScheduler().runTaskTimer(this, () -> {
-                lootManager.spawnParticles();
+                if (lootManager != null) lootManager.spawnParticles();
             }, 20L, 40L);
         }
 
@@ -213,6 +216,8 @@ public class LootrPlugin extends JavaPlugin {
     }
 
     public void reloadPlugin() {
+        if (lootManager == null) return;
+
         lootManager.saveAllData();
         if (autoSaveTask != null) autoSaveTask.cancel();
         if (particleTask != null) particleTask.cancel();
@@ -220,18 +225,17 @@ public class LootrPlugin extends JavaPlugin {
         loadConfigValues();
         lootManager.loadData();
         startTasks();
-
         getLogger().info("Plugin reloaded!");
     }
 
     private void printBanner() {
         getLogger().info("╔═══════════════════════════════════════╗");
-        getLogger().info("║          LootrPlugin v1.2.5" + getDescription().getVersion() + "      ║");
+        getLogger().info("║          LootrPlugin v" + getDescription().getVersion() + "              ║");
         getLogger().info("║            Author: FeTaL              ║");
         getLogger().info("╠═══════════════════════════════════════╣");
-        getLogger().info("║                                       ║");
-        getLogger().info("║  Per-Player: " + perPlayerLoot);      
-        getLogger().info("║  QuickShop Mode: " + ignoreQuickShop);
+        getLogger().info("║  Per-Player: " + perPlayerLoot);
+        getLogger().info("║  Refresh Hours: " + (lootRefreshHours == 0 ? "Off" : lootRefreshHours));
+        getLogger().info("║  QuickShop Ignore: " + ignoreQuickShop);
         getLogger().info("╚═══════════════════════════════════════╝");
     }
 
@@ -266,6 +270,7 @@ public class LootrPlugin extends JavaPlugin {
     public boolean isDebug() { return debug; }
     public boolean isPerPlayerLoot() { return perPlayerLoot; }
     public int getMaxTrackedChests() { return maxTrackedChests; }
+    public int getLootRefreshHours() { return lootRefreshHours; }
     public boolean isWorldDisabled(String world) { return disabledWorlds.contains(world); }
     public String getInventoryTitle() { return inventoryTitle; }
     public boolean isPlaySound() { return playSound; }
@@ -285,7 +290,7 @@ public class LootrPlugin extends JavaPlugin {
     public String getMsgChestBroken() { return msgChestBroken; }
     public String getMsgNoPermission() { return msgNoPermission; }
     public String getMsgShopIgnored() { return msgShopIgnored; }
-    
+
     // Compatibility getters
     public boolean isIgnoreQuickShop() { return ignoreQuickShop; }
     public boolean isIgnoreMetadataChests() { return ignoreMetadataChests; }
