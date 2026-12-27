@@ -189,7 +189,9 @@ public class ChestListener implements Listener {
         if (plugin.isWorldDisabled(block.getWorld().getName())) return;
 
         // Sneaking + block = building
-        if (player.isSneaking() && player.getInventory().getItemInMainHand().getType().isBlock()) {
+        if (player.isSneaking()
+                && !player.getInventory().getItemInMainHand().getType().isAir()
+                && player.getInventory().getItemInMainHand().getType().isBlock()) {
             return;
         }
 
