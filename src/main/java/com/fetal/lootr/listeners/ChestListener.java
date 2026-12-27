@@ -105,7 +105,7 @@ public class ChestListener implements Listener {
 
             event.setCancelled(true);
             if (plugin.isPlaySound()) {
-                VersionCompat.playSound(player, minecartChest.getLocation(), "BLOCK_CHEST_OPEN", 1.0f, 1.0f);
+                VersionCompat.playSound(player, minecartChest.getLocation(), "minecraft:block.chest.open", 1.0f, 1.0f);
             }
 
             if (firstTime) {
@@ -245,7 +245,7 @@ public class ChestListener implements Listener {
             event.setCancelled(true);
 
             if (plugin.isPlaySound()) {
-                VersionCompat.playSound(player, block.getLocation(), "BLOCK_CHEST_OPEN", 1.0f, 1.0f);
+                VersionCompat.playSound(player, block.getLocation(), "minecraft:block.chest.open", 1.0f, 1.0f);
             }
 
             if (firstTime) {
@@ -355,7 +355,7 @@ public class ChestListener implements Listener {
             lootManager.savePlayerLoot(holder.getChestKey(), holder.getStorageUuid(), inv.getContents());
 
             if (plugin.isPlaySound()) {
-                VersionCompat.playSound(player, player.getLocation(), "BLOCK_CHEST_CLOSE", 1.0f, 1.0f);
+                VersionCompat.playSound(player, player.getLocation(), "minecraft:block.chest.close", 1.0f, 1.0f);
             }
 
             plugin.debug("Saved loot for " + player.getName());
